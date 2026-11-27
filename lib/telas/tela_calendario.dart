@@ -1,5 +1,6 @@
 import 'package:agenda_de_tarefas/aluno.dart';
 import 'package:agenda_de_tarefas/componentes/botao_brutalista.dart';
+import 'package:agenda_de_tarefas/componentes/botao_icone.dart';
 import 'package:agenda_de_tarefas/componentes/caixa_brutalista.dart';
 import 'package:agenda_de_tarefas/componentes/etiqueta.dart';
 import 'package:agenda_de_tarefas/componentes/fundo_decorado.dart';
@@ -29,6 +30,10 @@ class _TelaCalendarioState extends State<TelaCalendario> {
       _diaSelecionado = selecionado;
       _diaFocado = focado;
     });
+  }
+
+  void _mudarDeMes(DateTime focado) {
+    setState(() => _diaFocado = focado);
   }
 
   void _abrirTarefas() {
@@ -72,7 +77,7 @@ class _TelaCalendarioState extends State<TelaCalendario> {
                     diaFocado: _diaFocado,
                     diaSelecionado: _diaSelecionado,
                     aoSelecionar: _selecionarDia,
-                    aoMudarDeMes: (focado) => _diaFocado = focado,
+                    aoMudarDeMes: _mudarDeMes,
                   ),
                 ),
                 const SizedBox(height: 30),
@@ -112,34 +117,45 @@ class _Calendario extends StatelessWidget {
     color: Cores.tinta,
   );
 
+  static final _primeiroDia = DateTime.utc(2020, 1, 1);
+  static final _ultimoDia = DateTime.utc(2035, 12, 31);
+
+  int _indiceDoMes(DateTime data) => data.year * 12 + data.month;
+
+  void _deslocarMes(int meses) {
+    aoMudarDeMes(DateTime.utc(diaFocado.year, diaFocado.month + meses));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final mesFocado = _indiceDoMes(diaFocado);
+
+    return Column(
+      children: [
+        _CabecalhoDoMes(
+          mes: diaFocado,
+          aoVoltar: mesFocado > _indiceDoMes(_primeiroDia) ? () => _deslocarMes(-1) : null,
+          aoAvancar: mesFocado < _indiceDoMes(_ultimoDia) ? () => _deslocarMes(1) : null,
+        ),
+        _construirTabela(),
+      ],
+    );
+  }
+
+  Widget _construirTabela() {
     return TableCalendar<void>(
       locale: 'pt_BR',
-      firstDay: DateTime.utc(2020, 1, 1),
-      lastDay: DateTime.utc(2035, 12, 31),
+      firstDay: _primeiroDia,
+      lastDay: _ultimoDia,
       focusedDay: diaFocado,
       selectedDayPredicate: (dia) => isSameDay(dia, diaSelecionado),
       onDaySelected: aoSelecionar,
       onPageChanged: aoMudarDeMes,
       startingDayOfWeek: StartingDayOfWeek.sunday,
       availableCalendarFormats: const {CalendarFormat.month: 'Mês'},
+      headerVisible: false,
       rowHeight: 46,
       daysOfWeekHeight: 28,
-      headerStyle: HeaderStyle(
-        titleCentered: true,
-        formatButtonVisible: false,
-        titleTextStyle: Estilos.subtitulo,
-        titleTextFormatter: (data, locale) =>
-            DateFormat.yMMMM(locale).format(data).toUpperCase(),
-        headerPadding: const EdgeInsets.only(bottom: 10),
-        leftChevronPadding: EdgeInsets.zero,
-        rightChevronPadding: EdgeInsets.zero,
-        leftChevronMargin: const EdgeInsets.only(left: 4),
-        rightChevronMargin: const EdgeInsets.only(right: 4),
-        leftChevronIcon: const _Seta(icone: Icons.chevron_left_rounded),
-        rightChevronIcon: const _Seta(icone: Icons.chevron_right_rounded),
-      ),
       daysOfWeekStyle: DaysOfWeekStyle(
         dowTextFormatter: (data, locale) =>
             DateFormat.E(locale).format(data).replaceAll('.', '').toUpperCase(),
@@ -174,22 +190,48 @@ class _Calendario extends StatelessWidget {
   }
 }
 
-class _Seta extends StatelessWidget {
-  const _Seta({required this.icone});
+class _CabecalhoDoMes extends StatelessWidget {
+  const _CabecalhoDoMes({
+    required this.mes,
+    required this.aoVoltar,
+    required this.aoAvancar,
+  });
 
-  final IconData icone;
+  final DateTime mes;
+  final VoidCallback? aoVoltar;
+  final VoidCallback? aoAvancar;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: Cores.amarelo,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Cores.tinta, width: 2.5),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+      child: Row(
+        children: [
+          BotaoIcone(
+            icone: Icons.chevron_left_rounded,
+            descricao: 'Mês anterior',
+            cor: Cores.amarelo,
+            tamanho: 34,
+            sombra: 3,
+            aoPressionar: aoVoltar,
+          ),
+          Expanded(
+            child: Text(
+              DateFormat.yMMMM().format(mes).toUpperCase(),
+              textAlign: TextAlign.center,
+              style: Estilos.subtitulo,
+            ),
+          ),
+          BotaoIcone(
+            icone: Icons.chevron_right_rounded,
+            descricao: 'Próximo mês',
+            cor: Cores.amarelo,
+            tamanho: 34,
+            sombra: 3,
+            aoPressionar: aoAvancar,
+          ),
+        ],
       ),
-      child: Icon(icone, color: Cores.tinta),
     );
   }
 }
